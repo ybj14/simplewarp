@@ -1,0 +1,96 @@
+name: Sync SimpleWarp
+on:
+  schedule:
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: simplewarp-sync
+  cancel-in-progress: false
+jobs:
+  merge:
+    if: github.repository == 'ybj14/simplewarp' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+      version: ${{ steps.merge.outputs.version }}
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+      - id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/wynn5a/simplewarp/releases/latest --jq .tag_name)
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git fetch --no-tags https://github.com/wynn5a/simplewarp.git "refs/tags/$tag"
+          upstream=$(git rev-parse 'FETCH_HEAD^{commit}')
+          if git merge-base --is-ancestor "$upstream" HEAD; then
+            echo "Already includes $tag" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "sync/$tag-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git merge --no-ff -m "Merge SimpleWarp $tag" "$upstream"
+          git merge-base --is-ancestor 67c50bafd7065bc9b0f216facb86d836b46e0df6 HEAD
+          git diff --exit-code "$GITHUB_SHA" HEAD -- .github/workflows
+          grep -Fq diagnose_failed_command app/src/ai/blocklist/passive_suggestions/legacy.rs
+          git push origin HEAD
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}-ybj14.1" >> "$GITHUB_OUTPUT"
+  mac:
+    needs: merge
+    if: needs.merge.outputs.sha != ''
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ needs.merge.outputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/prepare_environment
+        with:
+          target_os: macos
+          is_self_hosted: 'false'
+          install_release_deps: 'true'
+      - name: Check diagnosis rules and bundle
+        env:
+          SIMPLEWARP_VERSION: ${{ needs.merge.outputs.version }}
+        run: |
+          set -euo pipefail
+          cargo test --locked -p warp --lib quiet_negative_results_but_keep_real_errors | tee "$RUNNER_TEMP/test.log"
+          grep -Fq '1 passed' "$RUNNER_TEMP/test.log"
+          script/bundle_simplewarp
+          codesign --verify --deep target/release-small/SimpleWarp.app
+          ditto -c -k --sequesterRsrc --keepParent target/release-small/SimpleWarp.app "SimpleWarp-$SIMPLEWARP_VERSION-macos-aarch64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: SimpleWarp-*-macos-aarch64.zip
+          if-no-files-found: error
+  publish:
+    needs: [merge, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ needs.merge.outputs.sha }}
+          VERSION: ${{ needs.merge.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/master" --jq .object.sha)" = "$GITHUB_SHA"
+          gh release create "v$VERSION" "dist/SimpleWarp-$VERSION-macos-aarch64.zip" --target "$SHA" --draft --title "SimpleWarp v$VERSION" --generate-notes
+          gh api -X PATCH "repos/$GH_REPO/git/refs/heads/master" -f sha="$SHA" -F force=false
+          gh release edit "v$VERSION" --draft=false
