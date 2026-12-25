@@ -1,3 +1,4 @@
+use uuid::Uuid;
 use warpui::{Entity, ModelContext, ModelHandle, SingletonEntity};
 
 use super::static_prompt_suggestions::static_suggested_query;
@@ -90,7 +91,35 @@ fn should_generate_prompt_suggestions(
 
 fn fetch_static_prompt_suggestion(block: &UserBlockCompleted) -> Option<PromptSuggestion> {
     if !block.serialized_block.exit_code.was_successful() {
-        return None;
+        let code = block.serialized_block.exit_code.value();
+        if !should_offer_diagnosis(&block.command, code) {
+            return None;
+        }
+        return Some(PromptSuggestion {
+            id: Uuid::new_v4().to_string(),
+            label: Some(format!("分析失败命令（退出码 {code}）")),
+            prompt: "请根据附加的命令和输出解释失败原因，给出最小修复建议。只回答，不执行命令，不修改文件。".to_owned(),
+            static_prompt_suggestion_name: Some("diagnose_failed_command".to_owned()),
+            should_start_new_conversation: true,
+        });
     }
     static_suggested_query(&block.command)
 }
+
+// The caller already filters successful exits, including SIGINT and SIGPIPE.
+fn should_offer_diagnosis(command: &str, code: i32) -> bool {
+    let Some(program) = command.split_whitespace().next() else {
+        return false;
+    };
+    code != 1
+        || !matches!(
+            program.rsplit('/').next(),
+            Some(
+                "grep" | "egrep" | "fgrep" | "rg" | "diff" | "cmp" | "test" | "[" | "[[" | "false"
+            )
+        )
+}
+
+#[cfg(test)]
+#[path = "legacy_tests.rs"]
+mod tests;
