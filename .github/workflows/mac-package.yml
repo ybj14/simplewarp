@@ -59,7 +59,7 @@ jobs:
         run: |
           script/bundle_simplewarp
           app=target/release-small/SimpleWarp.app
-          lipo -verify_arch arm64 "$app/Contents/MacOS/simplewarp"
+          lipo "$app/Contents/MacOS/simplewarp" -verify_arch arm64
           codesign --verify --deep --strict "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" "SimpleWarp-$SIMPLEWARP_VERSION-macos-aarch64.zip"
           shasum -a 256 SimpleWarp-*.zip >> "$GITHUB_STEP_SUMMARY"
