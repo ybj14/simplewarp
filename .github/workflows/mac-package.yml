@@ -1,0 +1,51 @@
+name: Build tagged macOS package
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
+      runner:
+        description: Apple Silicon runner
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
+permissions:
+  contents: read
+jobs:
+  macos:
+    if: github.repository == 'ybj14/simplewarp'
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - name: Validate tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-ybj14\.[0-9]+$ ]] || exit 1
+          echo "SIMPLEWARP_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Confirm architecture and source
+        run: |
+          test "$(uname -m)" = arm64
+          git rev-parse HEAD | tee "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/prepare_environment
+        with:
+          target_os: macos
+          is_self_hosted: 'false'
+          install_release_deps: 'true'
+      - name: Build and verify release
+        run: |
+          script/bundle_simplewarp
+          app=target/release-small/SimpleWarp.app
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "SimpleWarp-$SIMPLEWARP_VERSION-macos-aarch64.zip"
+          shasum -a 256 SimpleWarp-*.zip >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: SimpleWarp-*-macos-aarch64.zip
+          if-no-files-found: error
