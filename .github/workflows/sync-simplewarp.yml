@@ -39,6 +39,9 @@ jobs:
           git switch -c "sync/$tag-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git merge --no-ff -m "Merge SimpleWarp $tag" "$upstream"
           git merge-base --is-ancestor 67c50bafd7065bc9b0f216facb86d836b46e0df6 HEAD
+          git merge-base --is-ancestor 0e64a694ec1d487ae81ca0d37ebb0697677d0d10 HEAD
+          grep -Fq 'local_inference::generate_pinned_output' app/src/ai/agent/api/impl.rs
+          grep -Fq 'ApiKeyManager::without_keychain()' app/src/lib.rs
           git diff --exit-code "$GITHUB_SHA" HEAD -- .github/workflows
           grep -Fq diagnose_failed_command app/src/ai/blocklist/passive_suggestions/legacy.rs
           git push origin HEAD
@@ -65,6 +68,8 @@ jobs:
           set -euo pipefail
           cargo test --locked -p warp --lib quiet_negative_results_but_keep_real_errors | tee "$RUNNER_TEMP/test.log"
           grep -Fq '1 passed' "$RUNNER_TEMP/test.log"
+          cargo test --locked -p warp --lib pinned_provider_requires_config_and_valid_opencode_key | tee "$RUNNER_TEMP/provider.log"
+          grep -Fq '1 passed' "$RUNNER_TEMP/provider.log"
           script/bundle_simplewarp
           codesign --verify --deep target/release-small/SimpleWarp.app
           ditto -c -k --sequesterRsrc --keepParent target/release-small/SimpleWarp.app "SimpleWarp-$SIMPLEWARP_VERSION-macos-aarch64.zip"
