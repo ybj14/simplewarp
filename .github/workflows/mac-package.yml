@@ -9,7 +9,7 @@ on:
       runner:
         description: Apple Silicon runner
         type: choice
-        options: [macos-15, macos-26]
+        options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
 permissions:
   contents: read
@@ -30,17 +30,36 @@ jobs:
           persist-credentials: false
       - name: Confirm architecture and source
         run: |
-          test "$(uname -m)" = arm64
+          uname -m
           git rev-parse HEAD | tee "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/prepare_environment
         with:
           target_os: macos
           is_self_hosted: 'false'
           install_release_deps: 'true'
+      - name: Cross-compile arm64 on Intel when Apple Silicon capacity is unavailable
+        if: runner.arch == 'X64'
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-darwin
+          # Generate the schema with a native helper. The v0.8.5 patch series
+          # has an unchanged settings schema, so reuse the verified first build.
+          if [[ "$SIMPLEWARP_VERSION" == 0.8.5-ybj14.3 ]]; then
+            curl -fsSL --retry 3 https://github.com/ybj14/simplewarp/releases/download/v0.8.5-ybj14.1/SimpleWarp-0.8.5-ybj14.1-macos-aarch64.zip -o "$RUNNER_TEMP/base.zip"
+            echo "11939b8bd72d41d3ad82bd37f5d8dc40fbd9b6147c6019261db564113a50351a  $RUNNER_TEMP/base.zip" | shasum -a 256 -c -
+            unzip -p "$RUNNER_TEMP/base.zip" SimpleWarp.app/Contents/Resources/settings_schema.json > "$RUNNER_TEMP/schema.json"
+          else
+            cargo run --locked --bin generate_settings_schema -- "$RUNNER_TEMP/schema.json"
+          fi
+          test -s "$RUNNER_TEMP/schema.json"
+          echo "SETTINGS_SCHEMA_CACHE=$RUNNER_TEMP/schema.json" >> "$GITHUB_ENV"
+          sed -i '' -e 's/^cargo build /cargo build --locked --target aarch64-apple-darwin /' -e 's|cp "target/$PROFILE/simplewarp"|cp "target/aarch64-apple-darwin/$PROFILE/simplewarp"|' script/bundle_simplewarp
+          grep -q 'target/aarch64-apple-darwin/' script/bundle_simplewarp
       - name: Build and verify release
         run: |
           script/bundle_simplewarp
           app=target/release-small/SimpleWarp.app
+          lipo -verify_arch arm64 "$app/Contents/MacOS/simplewarp"
           codesign --verify --deep --strict "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" "SimpleWarp-$SIMPLEWARP_VERSION-macos-aarch64.zip"
           shasum -a 256 SimpleWarp-*.zip >> "$GITHUB_STEP_SUMMARY"
