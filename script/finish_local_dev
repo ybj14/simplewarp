@@ -1,0 +1,35 @@
+#!/bin/bash
+# The caller stages only the reviewed change after task-specific testing.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+branch=local/simplewarp-dev
+check_branch() {
+  [[ "$(git branch --show-current)" == "$branch" ]] || { echo "Expected $branch" >&2; exit 1; }
+  case "$(git remote get-url --push origin)" in
+    https://github.com/ybj14/simplewarp.git|git@github.com:ybj14/simplewarp.git) ;;
+    *) echo "Unexpected push URL for origin" >&2; exit 1 ;;
+  esac
+}
+check_branch
+head=$(git rev-parse HEAD)
+tree=$(git write-tree)
+if ! git diff --cached --quiet; then
+  [[ $# == 1 && -n "$1" ]] || { echo 'Supply one commit message' >&2; exit 1; }
+  git diff --cached --check
+  git diff --quiet || { echo "Unstaged edits would affect the build" >&2; exit 1; }
+  ./script/bundle_local_dev
+  check_branch
+  [[ "$(git rev-parse HEAD)" == "$head" && "$(git write-tree)" == "$tree" ]] && git diff --quiet || {
+    echo 'Branch or files changed during build. Review again.' >&2; exit 1;
+  }
+  git commit -m "$1"
+elif [[ $# != 0 ]]; then
+  echo 'No staged changes. To retry a failed push, run without arguments.' >&2
+  exit 1
+fi
+check_branch
+commit=$(git rev-parse HEAD)
+git -c push.followTags=false push origin "$commit:refs/heads/$branch"
+remote=$(git ls-remote --exit-code origin "refs/heads/$branch" | cut -f1)
+[[ "$remote" == "$commit" ]] || { echo 'Remote verification failed' >&2; exit 1; }
+echo "Verified $branch at $commit"

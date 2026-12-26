@@ -2,6 +2,10 @@
 
 This file provides guidance when working with code in this repository.
 
+## Local SimpleWarp Dev
+
+On `local/simplewarp-dev`, finish each requested change automatically. Run the relevant tests, review the diff, stage only the files or hunks for this task, then run `./script/finish_local_dev "简短的中文提交说明"`. This builds Dev locally, checks its signature, commits the staged changes, pushes this branch to ybj14/simplewarp and verifies the remote commit. If a push fails, preserve the commit and rerun the script without arguments after resolving connectivity. Report unresolved failures. Keep credentials and local configuration out of Git. Leave the installed Release, master, tags and GitHub Actions alone unless specifically requested.
+
 ## Development Commands
 
 ### Build and Run
