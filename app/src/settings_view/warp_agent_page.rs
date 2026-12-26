@@ -2470,6 +2470,17 @@ impl SettingsWidget for ApiKeysWidget {
 
         let mut column = Flex::column().with_child(render_separator(appearance));
 
+        if crate::file_provider::enabled() {
+            column.add_child(
+                build_sub_header(
+                    appearance,
+                    "Zhipu Coding Plan · glm-5.4 · ~/.simplewarp/providers.toml · No fallback",
+                    Some(styles::header_font_color(is_any_ai_enabled, app)),
+                )
+                .finish(),
+            );
+            return column.finish();
+        }
         // Header row: "Custom Inference" + info icon on left, "+ Add custom model" on right
         let header_left = Flex::row()
             .with_cross_axis_alignment(CrossAxisAlignment::Center)

@@ -128,6 +128,7 @@ impl CustomEndpointModel {
 /// A structure that manages API keys for AI providers.
 pub struct ApiKeyManager {
     keys: ApiKeys,
+    read_only: bool,
     secure_storage_write_version: u64,
 }
 
@@ -139,10 +140,20 @@ pub struct CustomEndpointParams {
     pub schema: CustomEndpointSchema,
 }
 impl ApiKeyManager {
+    /// File-managed credentials are resolved only at the inference boundary.
+    pub fn without_keychain() -> Self {
+        Self {
+            keys: ApiKeys::default(),
+            read_only: true,
+            secure_storage_write_version: 0,
+        }
+    }
+
     pub fn new(ctx: &mut ModelContext<Self>) -> Self {
         let keys = Self::load_keys_from_secure_storage(ctx);
         Self {
             keys,
+            read_only: false,
             secure_storage_write_version: 0,
         }
     }
@@ -157,6 +168,9 @@ impl ApiKeyManager {
         key: Option<String>,
         ctx: &mut ModelContext<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         if !provider.set_api_key(&mut self.keys, key) {
             return;
         }
@@ -169,6 +183,9 @@ impl ApiKeyManager {
         params: CustomEndpointParams,
         ctx: &mut ModelContext<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         let CustomEndpointParams {
             name,
             url,
@@ -193,6 +210,9 @@ impl ApiKeyManager {
         params: CustomEndpointParams,
         ctx: &mut ModelContext<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         if index >= self.keys.custom_endpoints.len() {
             return;
         }
@@ -215,6 +235,9 @@ impl ApiKeyManager {
     }
 
     pub fn remove_custom_endpoint(&mut self, index: usize, ctx: &mut ModelContext<Self>) {
+        if self.read_only {
+            return;
+        }
         if index >= self.keys.custom_endpoints.len() {
             return;
         }

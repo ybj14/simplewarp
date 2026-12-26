@@ -24,6 +24,7 @@ mod drive;
 mod dynamic_libraries;
 mod env_vars;
 mod external_secrets;
+mod file_provider;
 mod global_resource_handles;
 mod gpu_state;
 mod input_classifier;
@@ -869,7 +870,11 @@ pub(crate) fn initialize_app(
             )
         });
 
-    ctx.add_singleton_model(::ai::api_keys::ApiKeyManager::new);
+    if file_provider::enabled() {
+        ctx.add_singleton_model(|_| ::ai::api_keys::ApiKeyManager::without_keychain());
+    } else {
+        ctx.add_singleton_model(::ai::api_keys::ApiKeyManager::new);
+    }
 
     ctx.set_default_binding_validator(is_binding_cross_platform);
 

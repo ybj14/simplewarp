@@ -419,6 +419,16 @@ fn builtin_llm(id: &str, display_name: &str, provider: LLMProvider) -> LLMInfo {
 /// fallback defaults. Deliberately small: slugs age, and a stale one fails at request time
 /// with a 404 the user cannot act on, while the live list is whatever the key reaches today.
 fn builtin_available_llms() -> AvailableLLMs {
+    if crate::file_provider::enabled() {
+        let id = crate::file_provider::MODEL;
+        let mut model = builtin_llm(id, id, LLMProvider::Unknown);
+        model.description = Some("Zhipu Coding Plan · providers.toml".to_owned());
+        model.context_window = local_inference::custom_model_window(id);
+        return AvailableLLMs {
+            default_id: model.id.clone(),
+            choices: vec![model],
+        };
+    }
     AvailableLLMs {
         default_id: "claude-sonnet-4-5".to_owned().into(),
         choices: vec![

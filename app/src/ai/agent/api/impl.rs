@@ -115,7 +115,22 @@ pub async fn generate_multi_agent_output(
     // SimpleWarp runs the model call on this machine, so the request never leaves for a Warp
     // server and the API keys inside it never do either. The event stream has the same shape,
     // so everything downstream is unchanged.
-    match local_inference::generate_local_output(&request).await {
+    let output = if crate::file_provider::enabled() {
+        let target = match crate::file_provider::target() {
+            Ok(target) => target,
+            Err(message) => {
+                let (tx, rx) = async_channel::unbounded();
+                let _ = tx
+                    .send(Err(Arc::new(AIApiError::Other(anyhow::anyhow!(message)))))
+                    .await;
+                return Ok(Box::pin(rx));
+            }
+        };
+        local_inference::generate_pinned_output(&request, target)
+    } else {
+        local_inference::generate_local_output(&request).await
+    };
+    match output {
         Ok(stream) => {
             let output_stream = stream
                 .then(|result| async {

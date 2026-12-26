@@ -1,0 +1,5 @@
+provider = "zhipu"
+default_model = "glm-5.4"
+base_url = "https://open.bigmodel.cn/api/coding/paas/v4"
+credential_source = "opencode:zhipuai-coding-plan"
+fallback = false

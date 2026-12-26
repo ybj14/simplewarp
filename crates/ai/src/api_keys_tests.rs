@@ -3,6 +3,7 @@ use super::*;
 fn make_manager(keys: ApiKeys) -> ApiKeyManager {
     ApiKeyManager {
         keys,
+        read_only: false,
         secure_storage_write_version: 0,
     }
 }

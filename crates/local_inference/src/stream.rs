@@ -27,7 +27,22 @@ const MAX_RECALL_ROUNDS: usize = 5;
 /// Sends one agent request to the user's own provider, and streams the reply back as the
 /// response events that the client applies.
 pub async fn generate_local_output(request: &api::Request) -> Result<OutputStream, Error> {
-    let target = config::resolve_target(request)?;
+    generate_output(request, config::resolve_target(request)?, false)
+}
+
+/// Use only the supplied target, ignoring model IDs saved in old conversations.
+pub fn generate_pinned_output(
+    request: &api::Request,
+    target: ProviderTarget,
+) -> Result<OutputStream, Error> {
+    generate_output(request, target, true)
+}
+
+fn generate_output(
+    request: &api::Request,
+    target: ProviderTarget,
+    pinned: bool,
+) -> Result<OutputStream, Error> {
     let compaction = compaction::plan(request);
     // A summary request shows the model the conversation as text to summarize, with a prompt of
     // its own and no tools, so that it writes the summary instead of carrying on.
@@ -67,6 +82,7 @@ pub async fn generate_local_output(request: &api::Request) -> Result<OutputStrea
     }
 
     let conversation = Conversation {
+        pinned,
         target,
         prompt,
         turns,
@@ -96,6 +112,7 @@ pub async fn generate_local_output(request: &api::Request) -> Result<OutputStrea
 
 /// What the provider is sent. It grows by a round when the model calls `recall_history`.
 struct Conversation {
+    pinned: bool,
     target: ProviderTarget,
     prompt: prompt::Prompt,
     turns: Vec<convert::Turn>,
@@ -107,7 +124,14 @@ impl Conversation {
     fn send(&self) -> Result<EventSource, Error> {
         let body =
             provider::build_body(&self.target, &self.prompt, &self.turns, &self.tool_schemas);
-        let mut builder = reqwest::Client::new()
+        let client = if self.pinned {
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()?
+        } else {
+            reqwest::Client::new()
+        };
+        let mut builder = client
             .post(self.target.endpoint_url())
             .header("content-type", "application/json")
             .json(&body);
