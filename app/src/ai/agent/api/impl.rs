@@ -116,7 +116,13 @@ pub async fn generate_multi_agent_output(
     // server and the API keys inside it never do either. The event stream has the same shape,
     // so everything downstream is unchanged.
     let output = if crate::file_provider::enabled() {
-        let target = match crate::file_provider::target() {
+        let selected = request
+            .settings
+            .as_ref()
+            .and_then(|s| s.model_config.as_ref())
+            .map(|m| m.base.as_str())
+            .unwrap_or_default();
+        let target = match crate::file_provider::target(selected) {
             Ok(target) => target,
             Err(message) => {
                 let (tx, rx) = async_channel::unbounded();

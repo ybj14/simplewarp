@@ -1,0 +1,27 @@
+#!/bin/bash
+# Run from this checkout. Build an isolated Dev app using a compatible installed
+# SimpleWarp release for the app resources. Never writes into the release.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+base="/Applications/SimpleWarp.app"
+dest="target/debug/SimpleWarp Dev.app"
+export SIMPLEWARP_DEV=1 CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
+if [[ -x ../protoc/bin/protoc ]]; then export PROTOC="$PWD/../protoc/bin/protoc"; fi
+if ! xcrun --find metal >/dev/null 2>&1; then
+  export SW_LOCAL_METALLIB="$PWD/../shaders.metallib"
+  test -s "$SW_LOCAL_METALLIB"
+fi
+cargo build --locked --bin simplewarp -j 5
+mkdir -p "$dest/Contents/MacOS"
+ditto "$base/Contents/Resources" "$dest/Contents/Resources"
+cp target/debug/simplewarp "$dest/Contents/MacOS/simplewarp"
+plist="$dest/Contents/Info.plist"
+cp "$base/Contents/Info.plist" "$plist"
+plutil -replace CFBundleIdentifier -string dev.simplewarp.SimpleWarpDev "$plist"
+plutil -replace CFBundleDisplayName -string 'SimpleWarp Dev' "$plist"
+plutil -replace CFBundleName -string 'SimpleWarp Dev' "$plist"
+plutil -replace CFBundleShortVersionString -string "$(git describe --tags --always --dirty)-dev" "$plist"
+plutil -remove CFBundleURLTypes "$plist"
+codesign --force --sign - "$dest"
+codesign --verify --deep --strict "$dest"
+echo "$dest"

@@ -468,11 +468,7 @@ impl ProfileModelSelector {
                 llm_preferences.get_active_base_model(ctx, Some(self.terminal_view_id))
             };
 
-            if let Some(description) = &active_llm.description {
-                format!("{} ({})", active_llm.display_name, description)
-            } else {
-                active_llm.display_name.clone()
-            }
+            active_llm.menu_display_name()
         };
 
         self.model_button.update(ctx, |button, ctx| {

@@ -125,9 +125,12 @@ impl Conversation {
         let body =
             provider::build_body(&self.target, &self.prompt, &self.turns, &self.tool_schemas);
         let client = if self.pinned {
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .build()?
+            let builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
+            if self.target.base_url == "http://127.0.0.1:18791/v1" {
+                builder.no_proxy().build()?
+            } else {
+                builder.build()?
+            }
         } else {
             reqwest::Client::new()
         };

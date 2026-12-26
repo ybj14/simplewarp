@@ -24,6 +24,8 @@ pub struct ChannelState {
 }
 
 impl ChannelState {
+    pub const LOCAL_DEV: bool = cfg!(debug_assertions) && option_env!("SIMPLEWARP_DEV").is_some();
+
     pub fn init() -> Self {
         let channel = Channel::SimpleWarp;
         let app_id = AppId::new("dev", "simplewarp", "SimpleWarp");
@@ -34,7 +36,12 @@ impl ChannelState {
                 app_id,
                 url_scheme: "simplewarp",
                 cli_command_name: "simplewarp",
-                logfile_name: "simplewarp.log".into(),
+                logfile_name: if Self::LOCAL_DEV {
+                    "simplewarp-dev.log"
+                } else {
+                    "simplewarp.log"
+                }
+                .into(),
                 mcp_static_config: None,
             },
         }
@@ -78,7 +85,9 @@ impl ChannelState {
     /// This is a debugging tool for isolating development instances of Warp, and is not
     /// supported in release builds.
     pub fn data_profile() -> Option<String> {
-        if cfg!(debug_assertions) {
+        if Self::LOCAL_DEV {
+            Some("dev".to_owned())
+        } else if cfg!(debug_assertions) {
             std::env::var("WARP_DATA_PROFILE").ok()
         } else {
             None

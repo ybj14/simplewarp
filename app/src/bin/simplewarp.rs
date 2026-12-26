@@ -16,9 +16,18 @@ fn main() -> Result<()> {
         Channel::SimpleWarp,
         ChannelConfig {
             app_id: AppId::new("dev", "simplewarp", "SimpleWarp"),
-            url_scheme: "simplewarp",
+            url_scheme: if ChannelState::LOCAL_DEV {
+                "simplewarp-dev"
+            } else {
+                "simplewarp"
+            },
             cli_command_name: "simplewarp",
-            logfile_name: "simplewarp.log".into(),
+            logfile_name: if ChannelState::LOCAL_DEV {
+                "simplewarp-dev.log"
+            } else {
+                "simplewarp.log"
+            }
+            .into(),
             mcp_static_config: None,
         },
     );

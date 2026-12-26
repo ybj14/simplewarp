@@ -2474,7 +2474,11 @@ impl SettingsWidget for ApiKeysWidget {
             column.add_child(
                 build_sub_header(
                     appearance,
-                    "Zhipu Coding Plan · glm-5.4 · ~/.simplewarp/providers.toml · No fallback",
+                    if crate::file_provider::DEV {
+                        "Dev · 在对话框右下角切换模型。跟随配置每次读取 ~/.simplewarp-dev/providers.toml，只有 Auto Fallback 会切换供应商。"
+                    } else {
+                        "Zhipu Coding Plan · glm-5.4 · ~/.simplewarp/providers.toml · No fallback"
+                    },
                     Some(styles::header_font_color(is_any_ai_enabled, app)),
                 )
                 .finish(),

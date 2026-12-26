@@ -226,6 +226,10 @@ impl<'de> Deserialize<'de> for LLMInfo {
 impl LLMInfo {
     /// Returns the display name for the LLM, to be used in the LLM selector menu.
     pub fn menu_display_name(&self) -> String {
+        if crate::file_provider::DEV && self.id.as_str() == crate::file_provider::dev_routes::FOLLOW
+        {
+            return crate::file_provider::dev_routes::follow_label();
+        }
         // Base label includes optional description in parentheses
         match &self.description {
             // This is a temporary implementation that won't scale well for longer
@@ -419,6 +423,22 @@ fn builtin_llm(id: &str, display_name: &str, provider: LLMProvider) -> LLMInfo {
 /// fallback defaults. Deliberately small: slugs age, and a stale one fails at request time
 /// with a 404 the user cannot act on, while the live list is whatever the key reaches today.
 fn builtin_available_llms() -> AvailableLLMs {
+    if crate::file_provider::DEV {
+        use crate::file_provider::dev_routes::{CHOICES, FOLLOW};
+        return AvailableLLMs {
+            default_id: FOLLOW.into(),
+            choices: CHOICES
+                .iter()
+                .map(|&(id, name, detail)| {
+                    let mut info = builtin_llm(id, name, LLMProvider::Unknown);
+                    info.description = Some(detail.to_owned());
+                    info.context_window = Some(128_000);
+                    info.vision_supported = false;
+                    info
+                })
+                .collect(),
+        };
+    }
     if crate::file_provider::enabled() {
         let id = crate::file_provider::MODEL;
         let mut model = builtin_llm(id, id, LLMProvider::Unknown);

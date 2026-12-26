@@ -16,6 +16,10 @@ use crate::ai::llms::{
 use crate::menu::{MenuItem, MenuItemFields, MenuTooltipPosition};
 
 pub fn is_auto(llm: &LLMInfo) -> bool {
+    // The local bridge is a single selectable route, not a Warp router group.
+    if crate::file_provider::DEV && llm.id.as_str() == "auto-fallback" {
+        return false;
+    }
     llm.display_name.to_lowercase().contains("auto")
         || llm.id.to_string().to_lowercase().contains("auto")
 }

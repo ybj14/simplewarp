@@ -1,0 +1,7 @@
+# SimpleWarp Dev · 仅「跟随配置」读取此项。保存后下一次请求生效。
+# glm-5.4     智谱直连，使用 OpenCode 凭据，不回退（默认）
+# minimax-m4  MiniMax 直连，使用 ZCode 凭据，不回退
+# k3.1-pro    Kimi 直连，使用 ZCode 凭据，不回退
+# auto-fallback  本机 fallback-bridge，按桥接配置切换供应商
+# 不要在此写入 API Key 或地址。手动选择固定模型优先于本文件。
+default_model = "glm-5.4"

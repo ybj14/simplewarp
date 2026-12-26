@@ -25,7 +25,7 @@ fn enabled_at(home: &Path) -> bool {
 }
 
 pub fn enabled() -> bool {
-    *ENABLED
+    DEV || *ENABLED
 }
 
 #[derive(Deserialize)]
@@ -51,8 +51,16 @@ struct Key {
     key: String,
 }
 
-pub fn target() -> Result<ProviderTarget, &'static str> {
-    load(&dirs::home_dir().ok_or(CONFIG_ERROR)?)
+pub const DEV: bool = warp_core::channel::ChannelState::LOCAL_DEV;
+#[path = "dev_routes.rs"]
+pub mod dev_routes;
+
+pub fn target(selected: &str) -> Result<ProviderTarget, &'static str> {
+    let home = dirs::home_dir().ok_or(CONFIG_ERROR)?;
+    if DEV {
+        return dev_routes::resolve(&home, selected);
+    }
+    load(&home)
 }
 
 fn load(home: &Path) -> Result<ProviderTarget, &'static str> {
@@ -68,6 +76,10 @@ fn load(home: &Path) -> Result<ProviderTarget, &'static str> {
     {
         return Err(CONFIG_ERROR);
     }
+    zhipu(home)
+}
+
+fn zhipu(home: &Path) -> Result<ProviderTarget, &'static str> {
     let file =
         std::fs::File::open(home.join(".local/share/opencode/auth.json")).map_err(|_| KEY_ERROR)?;
     let creds: Credentials = serde_json::from_reader(file).map_err(|_| KEY_ERROR)?;

@@ -68,6 +68,17 @@ fn bindgen_shader_types() {
 }
 
 fn compile_metal_shaders() {
+    println!("cargo:rerun-if-env-changed=SW_LOCAL_METALLIB");
+    if let Some(path) = env::var_os("SW_LOCAL_METALLIB") {
+        assert_eq!(env::var("PROFILE").unwrap(), "debug");
+        println!("cargo:rerun-if-changed={}", PathBuf::from(&path).display());
+        std::fs::copy(
+            path,
+            PathBuf::from(env::var("OUT_DIR").unwrap()).join("shaders.metallib"),
+        )
+        .unwrap();
+        return;
+    }
     let header_path = "src/platform/mac/rendering/metal/shaders/shader_types.h";
     let metal_path = "src/platform/mac/rendering/metal/shaders/shaders.metal";
     let out_path = PathBuf::from(env::var("OUT_DIR").unwrap());
