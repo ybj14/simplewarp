@@ -121,7 +121,14 @@ pub async fn generate_multi_agent_output(
             Err(message) => {
                 let (tx, rx) = async_channel::unbounded();
                 let _ = tx
-                    .send(Err(Arc::new(AIApiError::Other(anyhow::anyhow!(message)))))
+                    .send(Err(Arc::new(AIApiError::Provider {
+                        error: Arc::new(AIApiError::Other(anyhow::anyhow!(message))),
+                        failure: ProviderFailure {
+                            before_reply: true,
+                            retryable: false,
+                            retry_after: None,
+                        },
+                    })))
                     .await;
                 return Ok(Box::pin(rx));
             }
